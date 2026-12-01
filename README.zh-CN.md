@@ -1,27 +1,42 @@
-# 三方 Agent 交接实验
+# Agent Handoff Lab · AI 助手文件交接实验
 
 [English](README.md)
 
-昨天有人检查过一个文件，今天改完后，还能继续用昨天的回执吗？这个离线实验把接收方写下的核验结果，绑定到一条通知和一份文件的 SHA-256。Claude Code、Codex 和 Antigravity 是三个平级角色，演示在本机模拟它们的操作。只需 Python 3.11 或更新版本。
+Agent Handoff Lab 是一个可以在本机运行的 Python 实验。它演示多人或多个 AI 助手轮流改文件时，怎样回答一个容易弄错的问题。**同伴说“我检查过了”，检查的是我手里这一版吗？**
 
-## 看一次旧回执失效
+假设 Codex 写了一份记录，说实验有 **4 个样本**。Claude Code 检查后留下回执。后来有人把样本数改成了 **5**，原先那句“检查过了”还留在对话里。这个实验会拿旧回执核对新文件，指出内容已经变化，再让下一位参与者检查新版。
 
-~~~sh
+## 跑一遍，看看旧回执怎么失效
+
+需要 Git 和 Python 3.11 或更新版本。三个助手的角色都由本地脚本模拟，运行时无需模型、账号或 API 密钥。
+
+```sh
+git clone https://github.com/yyxone/agent-handoff-lab.git
+cd agent-handoff-lab
 python demo.py
-~~~
+```
 
-示例先写下“四个样本”，由 Claude Code 角色核验。样本数改为五后，再检查同一回执会得到拒绝。随后由 Antigravity 和 Codex 依次核验新版。示例文件在临时目录中，运行结束后清理。
+终端会显示四行交接记录。
 
-## 换成自己的文件
+```text
+1. codex -> claude-code: receipt matches revision 1
+2. Revision 1 receipt rejected: File changed since the notice was issued
+   claude-code -> antigravity: receipt matches revision 2
+   antigravity -> codex: receipt matches revision 2
+```
 
-在仓库根目录新建一份虚构的 `note.md`。存放回执的文件系统需要支持硬链接，例如 NTFS、APFS 或 ext4。
+这里有两份小文件。一份**通知**写着谁发给谁，以及待检查文件的内容指纹。另一份**回执**写着接收方检查了什么，并指向那一次通知。即使文件内容一样，两次交接也各有自己的通知和回执。
 
-~~~sh
+## 用自己的文件走一次交接
+
+在仓库目录下新建 `note.md`，写下「4 个样本」。然后用下面三条命令发出文件、记录核验结果、检查回执。
+
+```sh
 python handoff.py offer note.md --sender codex --recipient claude-code --out notice.json
-python handoff.py ack note.md notice.json --actor claude-code --observation "已核对样本数量" --out receipt.json
+python handoff.py ack note.md notice.json --actor claude-code --observation "已核对样本数为 4" --out receipt.json
 python handoff.py verify note.md notice.json receipt.json
-~~~
+```
 
-现在修改文件，再运行最后一行。程序会报告文件已变化，退出码为 1。用新的输出文件名发起下一次核验。每条通知还有独立 ID，即使文件内容相同，两次核验的回执也不能互换。六个方向和失败用例可用 `python -m unittest -v` 检查。
+第三行会报告匹配成功。现在把文件改为「5 个样本」，只重跑第三行，它会报告文件已变化并返回退出码 1。重新交接时，用新的文件名保存通知和回执。保存位置需支持硬链接，例如 NTFS、APFS 或 ext4。
 
-结果能说明当前文件与通知指定的字节一致，以及回执填写了指定接收方。角色和观察结果均由参与者自行填写，持有写权限的人可以重建记录。此版未接入账号认证、消息投递或三个客户端。若文件改动后恢复到逐字节相同，校验也会再次通过。欢迎用虚构文件、命令和预期结果提交能复现的反例。
+**这个实验能验证文件版本。** 填写者的身份和“已核对”的判断由参与者自行声明。校验只比较当前文件的字节，改动后若逐字节恢复原样，原回执会再次匹配。欢迎把你遇过的交接难题简化成一个虚构案例，发到 [GitHub Issues](https://github.com/yyxone/agent-handoff-lab/issues)。[MIT 许可证](LICENSE)。
